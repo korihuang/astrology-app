@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天象星盤 · 西洋占星排盤系統</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Serif SC','STSong',Georgia,serif;background:linear-gradient(135deg,#0d0b1e 0%,#12103a 35%,#1a0f35 65%,#0f1a30 100%);min-height:100vh;color:#E8E0F8;}
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+.star{position:absolute;border-radius:50%;background:white;animation:twinkle 3s ease-in-out infinite;}
+@keyframes twinkle{0%,100%{opacity:.07}50%{opacity:.4}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.app{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:16px 16px 40px;}
+.header{text-align:center;margin-bottom:12px;}
+.header h1{font-size:24px;font-weight:400;letter-spacing:.18em;}
+.header p{font-size:10px;letter-spacing:.1em;color:rgba(180,170,220,.4);margin-top:3px;}
+
+
+
+.tabs{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;}
+.tab-btn{padding:6px 14px;border-radius:20px;border:1px solid rgba(160,150,200,.2);background:transparent;color:rgba(180,170,220,.5);cursor:pointer;font-size:12px;letter-spacing:.08em;font-family:inherit;transition:all .2s;}
+.tab-btn.active{border-color:var(--ac,#A8C4F4);background:rgba(168,196,244,.1);color:var(--ac,#A8C4F4);}
+
+.main-layout{display:flex;gap:14px;align-items:flex-start;}
+.sidebar{width:250px;flex-shrink:0;display:flex;flex-direction:column;gap:10px;}
+.content-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;}
+
+/* 星盤區 */
+.chart-box{width:100%;border:1px solid rgba(160,150,200,.1);border-radius:16px;background:rgba(8,6,24,.6);overflow:hidden;min-height:180px;display:flex;align-items:center;justify-content:center;}
+.chart-box svg{display:block;width:100%;height:auto;}
+.chart-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;color:rgba(180,170,220,.3);text-align:center;padding:60px 20px;}
+.chart-ph .icon{font-size:48px;opacity:.2;margin-bottom:14px;}
+.chart-ph p{font-size:12px;letter-spacing:.08em;line-height:2.3;}
+.spinner-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;padding:60px;}
+.spinner{width:44px;height:44px;border-radius:50%;border:2px solid rgba(160,150,200,.15);border-top-color:var(--ac,#A8C4F4);animation:spin 1s linear infinite;}
+.loading-txt{font-size:11px;color:rgba(180,170,220,.5);letter-spacing:.1em;}
+.chart-desc{text-align:center;font-size:10px;color:rgba(160,150,200,.3);letter-spacing:.06em;}
+.chart-hint{text-align:center;font-size:10px;color:rgba(160,150,200,.25);letter-spacing:.06em;margin-top:2px;}
+
+/* 表單 */
+.card{background:rgba(255,255,255,.03);border:1px solid rgba(160,150,200,.1);border-radius:12px;padding:12px;}
+.card-title{font-size:10px;letter-spacing:.15em;color:var(--ac,#A8C4F4);margin-bottom:8px;font-weight:600;}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.fg{display:flex;flex-direction:column;gap:3px;}
+.fg.full{grid-column:1/-1;}
+.lbl{font-size:10px;color:rgba(200,190,230,.45);letter-spacing:.06em;}
+input[type=date],input[type=time],input[type=number],input[type=text],select{width:100%;padding:5px 7px;border-radius:6px;border:1px solid rgba(160,150,200,.22);background:rgba(20,15,45,.7);color:#E8E0F8;font-size:11px;font-family:inherit;outline:none;}
+input:focus,select:focus{border-color:rgba(160,150,200,.45);}
+select option{background:#1a1535;color:#E8E0F8;}
+.hint{font-size:9px;color:rgba(200,190,230,.25);margin-top:4px;line-height:1.6;}
+.cast-btn{width:100%;padding:10px;border-radius:10px;border:1px solid var(--ac,#A8C4F4);background:rgba(168,196,244,.08);color:var(--ac,#A8C4F4);cursor:pointer;font-size:12px;letter-spacing:.15em;font-family:inherit;transition:all .2s;}
+.cast-btn:hover{background:rgba(168,196,244,.18);}
+.cast-btn:disabled{opacity:.4;cursor:not-allowed;}
+.quick-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:9px;padding:9px 12px;display:none;}
+.quick-title{font-size:10px;letter-spacing:.1em;color:rgba(180,170,220,.45);margin-bottom:5px;}
+.quick-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;}
+.ql{color:rgba(200,190,230,.45);}
+
+/* 資料面板 */
+.info-panel{animation:fadeUp .4s ease;}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px;}
+@media(max-width:600px){.info-grid{grid-template-columns:1fr;}}
+.sec-title{font-size:10px;letter-spacing:.12em;color:var(--ac,#A8C4F4);margin-bottom:7px;font-weight:600;}
+.prow{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);}
+.psym{width:15px;text-align:center;font-size:13px;}
+.pname{color:rgba(200,190,230,.5);width:54px;font-size:11px;}
+.ppos{flex:1;color:rgba(220,210,240,.9);font-size:11px;}
+.pretro{font-size:9px;color:rgba(240,150,100,.7);}
+.axrow{display:flex;gap:7px;margin-top:8px;}
+.axcard{flex:1;padding:6px 8px;border-radius:7px;}
+.axlbl{font-size:9px;letter-spacing:.1em;margin-bottom:2px;}
+.axval{font-size:11px;color:rgba(220,210,240,.9);}
+.divider{height:1px;background:rgba(255,255,255,.06);margin:10px 0;}
+.arow{display:flex;align-items:center;gap:5px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.asym{width:14px;text-align:center;font-size:12px;}
+.aname{flex:1;color:rgba(200,190,230,.6);font-size:11px;}
+.aorb{color:rgba(160,150,200,.4);font-size:10px;}
+.alist{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(160,150,200,.2) transparent;}
+.empty-info{padding:20px 10px;text-align:center;color:rgba(180,170,220,.22);font-size:11px;letter-spacing:.07em;line-height:2.4;}
+.empty-info .z{font-size:18px;opacity:.2;margin-bottom:8px;line-height:1.8;}
+.err-box{background:rgba(240,100,100,.08);border:1px solid rgba(240,100,100,.25);border-radius:8px;padding:10px 12px;font-size:11px;color:rgba(255,150,150,.8);line-height:1.7;}
+.house-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;}
+.house-table th{font-size:9px;letter-spacing:.1em;color:rgba(180,170,220,.45);font-weight:600;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;}
+.house-table td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.04);color:rgba(220,210,240,.8);}
+.house-table tr:hover td{background:rgba(255,255,255,.03);}
+.htag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10px;background:rgba(168,196,244,.15);color:#A8C4F4;margin-right:4px;}
+.retro-tag{font-size:9px;color:rgba(240,150,100,.7);margin-left:4px;}
+.foot{text-align:center;font-size:10px;color:rgba(160,150,200,.18);margin-top:16px;letter-spacing:.05em;}
+@media(max-width:700px){.main-layout{flex-direction:column;}.sidebar{width:100%;}}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="app">
+  <div class="header">
+    <div style="font-size:11px;letter-spacing:.3em;color:rgba(180,170,220,.4);margin-bottom:4px">✦ ✦ ✦</div>
+    <h1>天象星盤</h1>
+    <p>西洋占星排盤系統 · Swiss Ephemeris 精確驅動</p>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="natal">✦ 本命盤</button>
+    <button class="tab-btn" data-tab="transit">↻ 行運盤</button>
+    <button class="tab-btn" data-tab="synastry">♡ 合盤</button>
+    <button class="tab-btn" data-tab="solar">☉ 太陽回歸</button>
+  </div>
+  <div class="main-layout">
+    <div class="sidebar">
+      <div class="card">
+        <div class="card-title" id="p1Title">出生資料</div>
+        <div class="fg2">
+          <div class="fg full"><div class="lbl">出生日期</div><input type="date" id="p1date" value="1990-06-15"></div>
+          <div class="fg"><div class="lbl">出生時間</div><input type="time" id="p1time" value="12:00"></div>
+          <div class="fg"><div class="lbl">緯度</div><input type="number" id="p1lat" value="25.0478" step="0.0001"></div>
+          <div class="fg"><div class="lbl">經度</div><input type="number" id="p1lng" value="121.5319" step="0.0001"></div>
+          <div class="fg full"><div class="lbl">出生城市（英文）</div><input type="text" id="p1city" value="Taipei" placeholder="Taipei / Shanghai / Tokyo"></div>
+          <div class="fg full"><div class="lbl">時區</div>
+            <select id="p1tz">
+              <option value="Asia/Taipei" selected>Asia/Taipei（台灣）</option>
+              <option value="Asia/Shanghai">Asia/Shanghai（中國）</option>
+              <option value="Asia/Tokyo">Asia/Tokyo（日本）</option>
+              <option value="Asia/Seoul">Asia/Seoul（韓國）</option>
+              <option value="Europe/London">Europe/London（英國）</option>
+              <option value="America/New_York">America/New_York（美東）</option>
+              <option value="America/Los_Angeles">America/Los_Angeles（美西）</option>
+              <option value="Asia/Kolkata">Asia/Kolkata（印度）</option>
+              <option value="Europe/Paris">Europe/Paris（法國）</option>
+              <option value="America/Sao_Paulo">America/Sao_Paulo（巴西）</option>
+            </select>
+          </div>
+          <div class="fg full"><div class="lbl">姓名（選填）</div><input type="text" id="p1name" value="我" placeholder="例：小明"></div>
+          <div class="fg full"><div class="lbl">宮位制度</div>
+            <select id="houseSystem">
+              <option value="W" selected>整宮制 Whole Sign</option>
+              <option value="P">普拉西德斯 Placidus</option>
+              <option value="E">等宮制 Equal House</option>
+            </select>
+          </div>
+        </div>
+        <div class="hint">📍 台北 25.0478 / 121.5319<br>📍 上海 31.2304 / 121.4737<br>📍 東京 35.6762 / 139.6503</div>
+      </div>
+      <div class="card" id="extraCard" style="display:none">
+        <div class="card-title" id="p2Title">行運日期</div>
+        <div id="p2Fields">
+          <div class="fg2">
+            <div class="fg full"><div class="lbl" id="p2dateLabel">日期</div><input type="date" id="p2date"></div>
+            <div class="fg"><div class="lbl">時間</div><input type="time" id="p2time" value="12:00"></div>
+            <div class="fg"><div class="lbl">緯度</div><input type="number" id="p2lat" value="25.0478" step="0.0001"></div>
+            <div class="fg"><div class="lbl">經度</div><input type="number" id="p2lng" value="121.5319" step="0.0001"></div>
+            <div class="fg full"><div class="lbl">城市（英文）</div><input type="text" id="p2city" value="Taipei"></div>
+            <div class="fg full"><div class="lbl">時區</div>
+              <select id="p2tz">
+                <option value="Asia/Taipei" selected>Asia/Taipei（台灣）</option>
+                <option value="Asia/Shanghai">Asia/Shanghai（中國）</option>
+                <option value="Asia/Tokyo">Asia/Tokyo（日本）</option>
+                <option value="Asia/Seoul">Asia/Seoul（韓國）</option>
+                <option value="Europe/London">Europe/London（英國）</option>
+                <option value="America/New_York">America/New_York（美東）</option>
+                <option value="America/Los_Angeles">America/Los_Angeles（美西）</option>
+                <option value="Europe/Paris">Europe/Paris（法國）</option>
+              </select>
+            </div>
+            <div class="fg full" id="p2nameGroup"><div class="lbl">姓名（選填）</div><input type="text" id="p2name" value="他/她"></div>
+          </div>
+        </div>
+        <div id="solarFields" style="display:none">
+          <div class="lbl" style="margin-bottom:5px">太陽回歸年份</div>
+          <input type="number" id="solarYear" value="2025" min="1900" max="2100">
+          <div class="hint" style="margin-top:6px">計算太陽精確回到本命位置的時刻。</div>
+        </div>
+      </div>
+      <button class="cast-btn" id="castBtn">✦ 起　盤 ✦</button>
+      <div class="quick-box" id="quickBox">
+        <div class="quick-title">太陽 · 月亮 · 上升</div>
+        <div class="quick-row"><span class="ql">☉ 太陽</span><span id="qs-sun" style="color:#FFD000;font-size:12px"></span></div>
+        <div class="quick-row"><span class="ql">☽ 月亮</span><span id="qs-moon" style="color:#C8D8FF;font-size:12px"></span></div>
+        <div class="quick-row"><span class="ql">↑ 上升</span><span id="qs-asc" style="color:#F4A8A8;font-size:12px"></span></div>
+      </div>
+    </div>
+
+    <div class="content-col">
+      <!-- 星盤 -->
+      <div class="chart-box" id="chartBox">
+        <div class="chart-ph">
+          <div class="icon">✦</div>
+          <p>填入出生資料<br>輸入 API Key<br>按下起盤</p>
+        </div>
+      </div>
+      <div class="chart-desc" id="chartDesc">本命盤 · Swiss Ephemeris · 整宮制</div>
+      <div class="chart-hint">滾輪可縮放星盤 · Ctrl+滾輪放大細節</div>
+
+      <!-- 資料面板 -->
+      <div id="infoPanel">
+        <div class="empty-info">
+          <div class="z">♈ ♉ ♊ ♋<br>♌ ♍ ♎ ♏<br>♐ ♑ ♒ ♓</div>
+          起盤後顯示精確行星位置與相位資料
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">由 Astrologer API · Swiss Ephemeris 提供精確天文數據</div>
+</div>
+<script>
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<65;i++){
+    const s=document.createElement('div');s.className='star';
+    const sz=i%7===0?1.8:.7;
+    s.style.cssText=`width:${sz}px;height:${sz}px;left:${(i*37.3)%100}%;top:${(i*23.7+11)%100}%;opacity:${.06+.1*Math.sin(i)};animation-delay:${(i*.28)%3}s;animation-duration:${2.5+i%3}s`;
+    c.appendChild(s);
+  }
+})();
+
+const AC_MAP={natal:'#A8C4F4',transit:'#A8F4C4',synastry:'#F4A8C4',solar:'#F4D4A8'};
+const SVG_EP={
+  natal:   'chart/birth-chart',
+  transit: 'chart/transit',
+  synastry:'chart/synastry',
+  solar:   'chart/solar-return'
+};
+const DATA_EP={
+  natal:   'chart-data/birth-chart',
+  transit: 'chart-data/transit',
+  synastry:'chart-data/synastry',
+  solar:   'chart-data/solar-return'
+};
+const PLANET_KEYS=[
+  ['sun','太陽','☉','#FFD000'],['moon','月亮','☽','#B0C8FF'],
+  ['mercury','水星','☿','#40CC40'],['venus','金星','♀','#FF70A0'],
+  ['mars','火星','♂','#FF3030'],['jupiter','木星','♃','#FFA000'],
+  ['saturn','土星','♄','#80A8C0'],['uranus','天王星','♅','#20C8FF'],
+  ['neptune','海王星','♆','#5070FF'],['pluto','冥王星','♇','#CC50B8'],
+  ['mean_north_lunar_node','北交點','☊','#FFD060'],['chiron','凱龍星','⚷','#60D060'],
+];
+const HOUSE_ZH=['第一宮','第二宮','第三宮','第四宮','第五宮','第六宮','第七宮','第八宮','第九宮','第十宮','第十一宮','第十二宮'];
+const HOUSE_M=['自我','財富','溝通','家庭','創造','健康','關係','轉化','哲學','事業','友誼','靈性'];
+const SIGN_MAP={Aries:'牡羊',Taurus:'金牛',Gemini:'雙子',Cancer:'巨蟹',Leo:'獅子',Virgo:'處女',Libra:'天秤',Scorpio:'天蠍',Sagittarius:'射手',Capricorn:'摩羯',Aquarius:'水瓶',Pisces:'雙魚'};
+const A_ZH={conjunction:'合相',opposition:'對分相',square:'四分相',trine:'三分相',sextile:'六分相',Conjunction:'合相',Opposition:'對分相',Square:'四分相',Trine:'三分相',Sextile:'六分相'};
+const A_CLR={conjunction:'#F4C06A',opposition:'#CC78CC',square:'#E87070',trine:'#78A8E8',sextile:'#78D4A0',Conjunction:'#F4C06A',Opposition:'#CC78CC',Square:'#E87070',Trine:'#78A8E8',Sextile:'#78D4A0'};
+const A_SYM={conjunction:'☌',opposition:'☍',square:'□',trine:'△',sextile:'⚹',Conjunction:'☌',Opposition:'☍',Square:'□',Trine:'△',Sextile:'⚹'};
+const SYM_MAP={sun:'☉',moon:'☽',mercury:'☿',venus:'♀',mars:'♂',jupiter:'♃',saturn:'♄',uranus:'♅',neptune:'♆',pluto:'♇',mean_north_lunar_node:'☊',true_north_lunar_node:'☊',chiron:'⚷',ascendant:'AC',medium_coeli:'MC'};
+const ZH_MAP={sun:'太陽',moon:'月亮',mercury:'水星',venus:'金星',mars:'火星',jupiter:'木星',saturn:'土星',uranus:'天王星',neptune:'海王星',pluto:'冥王星',mean_north_lunar_node:'北交點',true_north_lunar_node:'北交點',chiron:'凱龍',ascendant:'上升',medium_coeli:'天頂'};
+const CLR_MAP={sun:'#FFD000',moon:'#B0C8FF',mercury:'#40CC40',venus:'#FF70A0',mars:'#FF3030',jupiter:'#FFA000',saturn:'#80A8C0',uranus:'#20C8FF',neptune:'#5070FF',pluto:'#CC50B8'};
+
+let activeTab='natal';
+function setAC(t){document.documentElement.style.setProperty('--ac',AC_MAP[t]);}
+function fmtSign(p){return p?(SIGN_MAP[p.sign||p.sign_name||'']||p.sign||'')+'座':'—';}
+function fmtDeg(p){
+  if(!p)return'—';
+  const pos=p.position??(p.abs_pos?p.abs_pos%30:0);
+  const d=Math.floor(pos),m=Math.round((pos-d)*60);
+  return `${d}°${String(m).padStart(2,'0')}′`;
+}
+function getSubject(prefix){
+  const date=document.getElementById(`${prefix}date`).value;
+  const time=document.getElementById(`${prefix}time`).value;
+  const [y,mo,d]=date.split('-').map(Number);
+  const [h,mi]=time.split(':').map(Number);
+  return{
+    name:document.getElementById(`${prefix}name`)?.value||'Person',
+    year:y,month:mo,day:d,hour:h,minute:mi,
+    city:document.getElementById(`${prefix}city`)?.value.trim()||'Taipei',
+    latitude:parseFloat(document.getElementById(`${prefix}lat`).value),
+    longitude:parseFloat(document.getElementById(`${prefix}lng`).value),
+    timezone:document.getElementById(`${prefix}tz`).value,
+    houses_system_identifier:document.getElementById('houseSystem')?.value||'W'
+  };
+}
+
+function showLoading(){
+  document.getElementById('chartBox').innerHTML=
+    '<div class="spinner-wrap"><div class="spinner"></div><div class="loading-txt">正在向星曆表查詢…</div></div>';
+}
+function resetUI(){
+  document.getElementById('chartBox').innerHTML=
+    '<div class="chart-ph"><div class="icon">✦</div><p>按下起盤</p></div>';
+  document.getElementById('infoPanel').innerHTML=
+    '<div class="empty-info"><div class="z">♈ ♉ ♊ ♋<br>♌ ♍ ♎ ♏<br>♐ ♑ ♒ ♓</div>起盤後顯示精確行星位置與相位資料</div>';
+  document.getElementById('quickBox').style.display='none';
+}
+
+// 顯示 SVG（直接顯示，不切半）
+function displaySVG(svgContent){
+  const box=document.getElementById('chartBox');
+  box.innerHTML=svgContent;
+  const svg=box.querySelector('svg');
+  if(svg){
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.cssText='display:block;width:100%;height:auto;';
+  }
+}
+
+function renderInfo(data){
+  const cd=data.chart_data||data;
+  const sub=cd.subject||cd.first_subject||cd;
+  const ascData=sub.ascendant||sub.first_house||{};
+  const mcData=sub.medium_coeli||sub.tenth_house||{};
+  const ascAbs=ascData.abs_pos??ascData.position??0;
+  const aspects=sub.aspects||cd.aspects||[];
+  const aspList=Array.isArray(aspects)?aspects:Object.values(aspects||{}).flat();
+
+  let html='<div class="info-panel"><div class="info-grid"><div>';
+  html+='<div class="sec-title">行星位置</div>';
+  PLANET_KEYS.forEach(([key,zh,sym,clr])=>{
+    const p=sub[key];if(!p)return;
+    const retro=(p.retrograde||p.is_retrograde)?'<span class="pretro">逆</span>':'';
+    html+=`<div class="prow"><span class="psym" style="color:${clr}">${sym}</span><span class="pname">${zh}</span><span class="ppos">${fmtSign(p)} ${fmtDeg(p)}</span>${retro}</div>`;
+  });
+  html+=`<div class="axrow">
+    <div class="axcard" style="background:#F4A8A815;border:1px solid #F4A8A830"><div class="axlbl" style="color:#F4A8A8">AC 上升</div><div class="axval">${fmtSign(ascData)} ${fmtDeg(ascData)}</div></div>
+    <div class="axcard" style="background:#A8C4F415;border:1px solid #A8C4F430"><div class="axlbl" style="color:#A8C4F4">MC 天頂</div><div class="axval">${fmtSign(mcData)} ${fmtDeg(mcData)}</div></div>
+  </div></div><div>`;
+  html+=`<div class="sec-title">相位（${aspList.length}個）</div><div class="alist">`;
+  if(!aspList.length)html+='<div style="font-size:11px;color:rgba(160,150,200,.4);padding:8px 0">無相位資料</div>';
+  aspList.slice(0,30).forEach(a=>{
+    const tp=a.aspect||a.type||'';
+    const zn=A_ZH[tp]||A_ZH[tp.toLowerCase()]||tp;
+    const cl=A_CLR[tp]||A_CLR[tp.toLowerCase()]||'#A0A0C0';
+    const sy=A_SYM[tp]||A_SYM[tp.toLowerCase()]||'∗';
+    const k1=(a.p1_name||a.planet1||'').toLowerCase();
+    const k2=(a.p2_name||a.planet2||'').toLowerCase();
+    const orb=a.orbit!==undefined?`±${Math.abs(a.orbit).toFixed(1)}°`:'';
+    html+=`<div class="arow"><span class="asym" style="color:${CLR_MAP[k1]||'#E8E0F8'}">${SYM_MAP[k1]||'★'}</span><span class="asym" style="color:${cl}">${sy}</span><span class="asym" style="color:${CLR_MAP[k2]||'#E8E0F8'}">${SYM_MAP[k2]||'★'}</span><span class="aname">${ZH_MAP[k1]||k1} ${zn} ${ZH_MAP[k2]||k2}</span><span class="aorb">${orb}</span></div>`;
+  });
+  html+='</div></div></div>';
+  const sysMap={W:'整宮制',P:'普拉西德斯',E:'等宮制'};
+  const curSys=document.getElementById('houseSystem')?.value||'W';
+  html+=`<div class="divider"></div><div class="sec-title">行星宮位對照（${sysMap[curSys]}）</div>
+  <table class="house-table"><thead><tr><th>行星</th><th>星座</th><th>度數</th><th>宮位</th><th>含義</th></tr></thead><tbody>`;
+  PLANET_KEYS.forEach(([key,zh,sym,clr])=>{
+    const p=sub[key];if(!p)return;
+    const retro=(p.retrograde||p.is_retrograde)?'<span class="retro-tag">逆行</span>':'';
+    let hNum=p.house;
+    if(!hNum||hNum<1||hNum>12){let diff=((p.abs_pos??p.position??0)-ascAbs+360)%360;hNum=Math.floor(diff/30)+1;}
+    html+=`<tr><td><span style="color:${clr}">${sym}</span> ${zh}${retro}</td><td>${fmtSign(p)}</td><td>${fmtDeg(p)}</td><td><span class="htag">${HOUSE_ZH[hNum-1]||'—'}</span></td><td style="font-size:10px;color:rgba(180,170,220,.45)">${HOUSE_M[hNum-1]||''}</td></tr>`;
+  });
+  html+=`<tr><td><span style="color:#F4A8A8">↑</span> 上升 AC</td><td>${fmtSign(ascData)}</td><td>${fmtDeg(ascData)}</td><td><span class="htag" style="background:rgba(244,168,168,.15);color:#F4A8A8">第一宮</span></td><td style="font-size:10px;color:rgba(180,170,220,.45)">自我</td></tr>
+  <tr><td><span style="color:#A8C4F4">↑</span> 天頂 MC</td><td>${fmtSign(mcData)}</td><td>${fmtDeg(mcData)}</td><td><span class="htag" style="background:rgba(168,196,244,.15);color:#A8C4F4">第十宮</span></td><td style="font-size:10px;color:rgba(180,170,220,.45)">事業</td></tr>
+  </tbody></table></div>`;
+  document.getElementById('infoPanel').innerHTML=html;
+}
+
+function renderQuick(data){
+  try{
+    const cd=data.chart_data||data;
+    const sub=cd.subject||cd.first_subject||cd;
+    const sg=(p)=>p?(SIGN_MAP[p.sign||p.sign_name||'']||p.sign||'')+'座':'—';
+    document.getElementById('qs-sun').textContent=sg(sub.sun);
+    document.getElementById('qs-moon').textContent=sg(sub.moon);
+    document.getElementById('qs-asc').textContent=sg(sub.ascendant||sub.first_house);
+    document.getElementById('quickBox').style.display='block';
+  }catch(e){}
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{
+  const btn=e.target.closest('.tab-btn');if(!btn)return;
+  activeTab=btn.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  setAC(activeTab);updateExtra();resetUI();
+  const D={natal:'本命盤 · Swiss Ephemeris · 整宮制',transit:'行運盤 · 本命+行運疊加',synastry:'合盤 · 雙人星盤對比',solar:'太陽回歸盤'};
+  document.getElementById('chartDesc').textContent=D[activeTab];
+  const b=document.getElementById('castBtn');b.disabled=false;b.textContent='✦ 起　盤 ✦';
+});
+
+function updateExtra(){
+  const ex=document.getElementById('extraCard');
+  const p2F=document.getElementById('p2Fields'),solF=document.getElementById('solarFields');
+  if(activeTab==='natal'){ex.style.display='none';document.getElementById('p1Title').textContent='出生資料';return;}
+  ex.style.display='block';
+  if(activeTab==='transit'){
+    document.getElementById('p1Title').textContent='出生資料（本命）';
+    document.getElementById('p2Title').textContent='行運日期';
+    document.getElementById('p2dateLabel').textContent='行運日期';
+    document.getElementById('p2date').value=new Date().toISOString().slice(0,10);
+    document.getElementById('p2nameGroup').style.display='none';
+    p2F.style.display='block';solF.style.display='none';
+  }else if(activeTab==='synastry'){
+    document.getElementById('p1Title').textContent='第一人出生資料';
+    document.getElementById('p2Title').textContent='第二人出生資料';
+    document.getElementById('p2dateLabel').textContent='出生日期';
+    document.getElementById('p2nameGroup').style.display='block';
+    p2F.style.display='block';solF.style.display='none';
+  }else{
+    document.getElementById('p1Title').textContent='出生資料';
+    document.getElementById('p2Title').textContent='太陽回歸設定';
+    document.getElementById('solarYear').value=new Date().getFullYear();
+    p2F.style.display='none';solF.style.display='block';
+  }
+}
+
+document.getElementById('castBtn').addEventListener('click',async()=>{
+  const btn=document.getElementById('castBtn');
+  btn.disabled=true;btn.textContent='查詢中…';
+  showLoading();
+  document.getElementById('infoPanel').innerHTML='<div class="empty-info"><div class="z">♈ ♉ ♊</div>計算中…</div>';
+  document.getElementById('quickBox').style.display='none';
+  try{
+    const s1=getSubject('p1');
+    const headers={'Content-Type':'application/json'};
+    let svgBody={},dataBody={};
+    if(activeTab==='natal'){
+      svgBody={subject:s1,theme:'dark'};dataBody={subject:s1};
+    }else if(activeTab==='transit'){
+      const s2=getSubject('p2');
+      const ts={year:s2.year,month:s2.month,day:s2.day,hour:s2.hour,minute:s2.minute,city:s2.city,latitude:s2.latitude,longitude:s2.longitude,timezone:s2.timezone,name:'Transit'};
+      svgBody={first_subject:s1,transit_subject:ts,theme:'dark'};
+      dataBody={first_subject:s1,transit_subject:ts};
+    }else if(activeTab==='synastry'){
+      const s2=getSubject('p2');
+      svgBody={first_subject:s1,second_subject:s2,theme:'dark'};
+      dataBody={first_subject:s1,second_subject:s2};
+    }else if(activeTab==='solar'){
+      const yr=parseInt(document.getElementById('solarYear').value);
+      svgBody={subject:s1,year:yr,theme:'dark'};
+      dataBody={subject:s1,year:yr};
+    }
+
+    const [svgRes,dataRes]=await Promise.all([
+      fetch('/api/chart',{method:'POST',headers,body:JSON.stringify({endpoint:SVG_EP[activeTab],body:svgBody})}),
+      fetch('/api/chart',{method:'POST',headers,body:JSON.stringify({endpoint:DATA_EP[activeTab],body:dataBody})})
+    ]);
+
+    // 處理 SVG
+    if(svgRes.ok){
+      const svgJson=await svgRes.json();
+      const svg=svgJson.chart||svgJson.chart_wheel||svgJson.svg||
+        (svgJson.chart_data&&(svgJson.chart_data.chart||svgJson.chart_data.svg))||null;
+      if(svg) displaySVG(svg);
+      else document.getElementById('chartBox').innerHTML=
+        `<div style="padding:20px;font-size:11px;color:rgba(255,200,100,.7)">⚠ SVG欄位：${Object.keys(svgJson).join(', ')}</div>`;
+    }else{
+      const t=await svgRes.text();
+      document.getElementById('chartBox').innerHTML=
+        `<div style="padding:20px"><div class="err-box">SVG錯誤 ${svgRes.status}：${t.slice(0,200)}</div></div>`;
+    }
+
+    // 處理資料
+    if(dataRes.ok){
+      const data=await dataRes.json();
+      renderInfo(data);renderQuick(data);
+    }else{
+      const t=await dataRes.text();
+      document.getElementById('infoPanel').innerHTML=
+        `<div class="err-box">資料錯誤 ${dataRes.status}：${t.slice(0,200)}</div>`;
+    }
+  }catch(e){
+    document.getElementById('chartBox').innerHTML=
+      `<div style="padding:20px"><div class="err-box">錯誤：${e.message}</div></div>`;
+  }finally{
+    btn.disabled=false;btn.textContent='✦ 起　盤 ✦';
+  }
+});
+
+setAC('natal');updateExtra();
+</script>
+</body>
+</html>
